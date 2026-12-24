@@ -78,6 +78,8 @@ dialog{border:0;border-radius:14px;padding:0;width:min(680px,calc(100vw - 20px))
 </style>
 <dialog id="ad" aria-labelledby="ah"><div><div class="row sp" style="flex-wrap:nowrap"><h2 id="ah">Doradca przed startem</h2><button id="ax" style="flex:none" aria-label="Zamknij doradcę">Zamknij</button></div>
 <div id="at" role="group" aria-label="Tematy"></div><div id="ab"></div><div class="row"><button id="an" class="hot" style="flex:1">Dalej</button></div></div></dialog>
+<style>#rs>div{padding:20px 16px;display:grid;gap:14px}#rs .big{font-size:64px;font-weight:800;color:var(--hot)}:root[data-theme=dark] #rs .big{color:#ff7d66}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #rs .big{color:#ff7d66}}</style>
+<dialog id="rs" aria-labelledby="rh"><div><h2 id="rh"></h2><p class="n big" id="rb"></p><p id="rp"></p><div class="st" id="rt"></div><p class="soft" id="rn"></p><div class="row"><button id="ra" class="hot" style="flex:1">Jeszcze raz</button><button id="rc" style="flex:1">Zamknij</button></div></div></dialog>
 <script>
 {
 const $=i=>document.getElementById(i),cl=(x,a,b)=>Math.max(a,Math.min(b,x)),sm=x=>(x=cl(x,0,1),x*x*(3-2*x));
@@ -117,7 +119,7 @@ function clean(o){const f=fresh();if(!o||typeof o!=='object')return f;
  if(Array.isArray(o.mem))f.mem=o.mem.slice(0,30).filter(m=>m&&w(m.w)).map(m=>({w:w(m.w),a:String(m.a||'').slice(0,20),t:num(m.t,0,1e9,0),d:num(m.d,0,1e9,0),j:num(m.j,0,1e12,0),n:num(m.n,0,1e9,0),dt:String(m.dt||'').slice(0,12)}));
  const r=o.row;if(r&&w(r.w)){f.row=nr(w(r.w));for(const k of Object.keys(f.row))if(typeof f.row[k]==='number')f.row[k]=num(r[k],0,1e12,f.row[k])}
  f.ath.forEach(a=>delete a.old);return f}
-const nr=w=>({w,rep:1,rt:0,t:0,d:0,T:0,D:0,j:0,n:0,u:0,wt:0,hr:72});
+const nr=w=>({w,rep:1,rt:0,t:0,d:0,T:0,D:0,j:0,n:0,u:0,wt:0,hr:72,lim:0,pd:0});
 const save=()=>{G.row=R;try{localStorage.setItem(KEY,JSON.stringify(G));return true}catch(e){return false}};
 
 const back={workout:'main',std:'workout',int:'workout',cdist:'workout',ctime:'workout',mem:'main',det:'mem',more:'main',drag:'more',boat:'more',util:'more',info:'util',res:'main',row:'main'};
@@ -190,11 +192,12 @@ function step(dt){const E=R.w,a=A(),o=out(a);let s=dt*G.sp;
  let w=o.w*(1+jit),c=o.cost;
  if(R.wb<=0)R.ex=1;if(R.wb>o.wp*.08)R.ex=0;if(R.ex&&c>o.cp*.88){w*=o.cp*.88/c;c=o.cp*.88}
  R.u+=(w-R.u)*(1-Math.exp(-s/4));const v=vel(R.u);
- if(E.k==='t')s=Math.min(s,E.g-R.t);else if(E.k==='d'&&v>0)s=Math.min(s,(E.g-R.d)/v);
+ if(E.k==='t')s=Math.min(s,E.g-R.t);else if(E.k==='d'&&v>0)s=Math.min(s,(E.g-R.d)/v);if(R.lim>0&&E.k==='d')s=Math.min(s,Math.max(0,R.lim-R.T));
  R.t+=s;R.d+=v*s;R.T+=s;R.D+=v*s;R.j+=R.u*s;R.n+=G.spm/60*s;const x=c-o.cp;R.wb=cl(R.wb-(x>0?x:x*.45)*s,0,o.wp);
  R.hr+=(Math.min(o.hm,60+(o.hm-60)*(.42+.42*c/o.cp+.12*(1-R.wb/o.wp)))-R.hr)*(1-Math.exp(-s/35));
  const lft=E.k==='t'?E.g-R.t:E.k==='d'?(E.g-R.d)/Math.max(v,.1):null;
  tip(R.ex?'Brak sił, prędkość spada. Zmniejsz moc lub tempo.':x>0?(lft!=null&&R.wb/x>lft*1.35?'Jest zapas. Możesz dodać mocy.':lft!=null&&R.wb/x<lft?'Za mocno: sił starczy na '+fmt(R.wb/x)+', a do mety '+fmt(lft)+'.':'Mocno, ale pod kontrolą. Sił na '+fmt(R.wb/x)+'.'):'Tempo tlenowe: zapas sił się odnawia.');
+ if(R.lim>0&&E.k==='d'&&R.T>=R.lim-.001&&R.d<E.g-.01){finish('lim');return}
  if(E.k==='t'&&R.t>=E.g-.001||E.k==='d'&&R.d>=E.g-.01){if(R.rep<E.reps){R.rep++;R.rt=E.rest;R.t=R.d=0}else finish(false)}}
 function finish(early){const r=R,a=A();on=false;R=null;
  if(!r||r.T<10){scr='main';menu();crew();live();save();return}
@@ -202,7 +205,7 @@ function finish(early){const r=R,a=A();on=false;R=null;
  G.mem.unshift({w:early&&E.k!=='f'?wk('f',1e9):E,a:nm(a),t:r.T,d:r.D,j:r.j,n:r.n,dt:d.getDate()+'.'+(d.getMonth()+1)});G.mem=G.mem.slice(0,30);
  let t='Trening zapisany w pamięci. Forma +'+g.toFixed(1).replace('.',',')+'%.';
  if(full&&E.k!=='f'){const k=E.k+E.g+'x'+E.reps+'-'+E.rest,x=E.k==='t'?r.D:r.T,b=a.best[k];if(!b||(E.k==='t'?x>b:x<b)){a.best[k]=x;t='Rekord życiowy! '+t}const lt=a.rm*60;if(E.reps<2&&E.k==='t'&&E.g===lt)t+=' Ostatni wynik '+a.rd+' m: '+(x>=a.rd?'lepiej o '+Math.round(x-a.rd)+' m.':'brakuje '+Math.ceil(a.rd-x)+' m.');if(E.reps<2&&E.k==='d'&&E.g===a.rd)t+=' Ostatni wynik '+f1(lt)+': '+(x<=lt?'szybciej o '+f1(lt-x)+'.':'wolniej o '+f1(x-lt)+'.')}
- scr='res';menu();crew();$('go').textContent='Wiosłuj';tip(t);save()}
+ scr='res';menu();crew();$('go').textContent='Wiosłuj';tip(t);save();result(r,early,t)}
 
 function curve(p,a,b){const g=(c,s)=>Math.exp(-((p-c)**2)/(2*s*s));return(g(.28,.15)+.85*g(a+.14,.14)+.5*g(b+.12,.1))*cl(p/.1,0,1)*cl((1-p)/.1,0,1)}
 const fx=$('fc').getContext('2d'),INK='#1d2a20';
@@ -220,7 +223,7 @@ function hud(){const E=R.w,v=vel(R.u);$('d1').textContent=R.rt>0?fmt(Math.ceil(R
 // Sylwetka z grafik ComfyUI: każda część ma dwa punkty zaczepienia (stawy) i jest obracana jak kość.
 const cv=$('sc'),x=cv.getContext('2d');
 const IM={},img=n=>{const i=new Image();i.onload=()=>IM[n]=i;i.src=n+'.webp'};['man','woman','river','floor','wall'].forEach(img);
-const PT={"woman": {"head": [0, 0, 134, 166, 87, 142, 77, -2], "tail": [138, 0, 56, 200, 9, 7, 37, 194], "torso": [198, 0, 165, 362, 117, 314, 79, 34], "uarm": [367, 0, 239, 85, 195, 35, 28, 26], "farm": [610, 0, 174, 52, 145, 26, -12, 19], "thigh": [788, 0, 335, 110, 286, 58, 34, 41], "shin": [1127, 0, 76, 263, 35, 36, 35, 265], "foot": [1207, 0, 158, 101, 116, 36, 10, 84]}, "man": {"head": [0, 0, 124, 155, 78, 137, 68, -3], "torso": [128, 0, 159, 370, 105, 322, 72, 52], "uarm": [291, 0, 250, 90, 204, 44, 30, 31], "farm": [545, 0, 175, 57, 144, 28, -14, 17], "thigh": [724, 0, 321, 109, 271, 53, 34, 43], "shin": [1049, 0, 82, 256, 34, 38, 54, 258], "foot": [1135, 0, 160, 89, 116, 15, 4, 69]}};
+const PT={"woman": {"head": [2, 2, 138, 170, 89.0, 144.0, 79.0, 0.0], "torso": [144, 2, 163, 330, 121.0, 317.0, 83.0, 37.0], "arm": [311, 2, 360, 89, 314.0, 37.0, 147.0, 28.0, -10.0, 21.0], "leg": [675, 2, 340, 272, 289.0, 60.0, 37.0, 43.0, 37.0, 272.0], "foot": [1019, 2, 162, 105, 118.0, 38.0, 12.0, 86.0], "tail": [1185, 2, 60, 204, 11.0, 9.0, 39.0, 196.0], "hand": [1249, 2, 130, 78, 125.0, 32.2, 35.0, 45.4]}, "man": {"head": [2, 2, 128, 159, 80.0, 139.0, 70.0, -1.0], "torso": [134, 2, 164, 350, 109.0, 327.0, 76.0, 57.0], "arm": [302, 2, 368, 94, 320.0, 46.0, 146.0, 33.0, -12.0, 22.0], "leg": [674, 2, 325, 265, 273.0, 55.0, 36.0, 45.0, 56.0, 265.0], "foot": [1003, 2, 164, 93, 118.0, 17.0, 6.0, 71.0], "hand": [1171, 2, 138, 83, 133.0, 41.8, 34.0, 40.6]}};
 const DK={},TO=[606-566,99-214];
 function dark(n){if(DK[n])return DK[n];const i=IM[n],c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);g.globalCompositeOperation='source-atop';g.fillStyle='rgba(18,24,34,.48)';g.fillRect(0,0,c.width,c.height);return DK[n]=c}
 function line(c,w,...p){x.strokeStyle=c;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.beginPath();p.forEach((q,i)=>i?x.lineTo(...q):x.moveTo(...q));x.stroke()}
@@ -249,10 +252,30 @@ function pose(drv,u,S){
  const y=HY+(drv?0:2.6*Math.sin(Math.PI*cl(u/.62,0,1))),aF=17*Math.PI/180,sF=[to*Math.sin(aF)+2*S,-to*Math.cos(aF)+hy],fF=[30*S*Math.sin(aF)-16*S,HY],dF=Math.hypot(sF[0]-fF[0],sF[1]-fF[1]);
  const eF=Math.acos(cl((dF*dF-ua*ua-fa*fa)/(2*ua*fa),-1,1)),e=mix(.1,eF,Bn),d=Math.sqrt(ua*ua+fa*fa+2*ua*fa*Math.cos(e)),hand=[s[0]-Math.sqrt(Math.max(1,d*d-(y-s[1])**2)),y];
  return{L:Ln,T,B:Bn,hip,s,hand,ank,ball,a,bend:mix(4.5,1.2,T)*S,knee:joint(hip,ank,th,sh,1),elbow:joint(s,hand,ua,fa,-1)}}
-// tułów rysowany paskami wzdłuż łuku, więc plecy lekko się uginają
-function spine(src,q,H,Sx,bend,fat){const[sx,sy,sw,sh,ax,ay,bx,by]=q,L=Math.hypot(bx-ax,by-ay),k=Math.hypot(Sx[0]-H[0],Sx[1]-H[1])/L,sa=Math.atan2(by-ay,bx-ax),n=16,ta=Math.atan2(Sx[1]-H[1],Sx[0]-H[0]),nx=-Math.sin(ta),ny=Math.cos(ta),C=[(H[0]+Sx[0])/2+nx*bend*2,(H[1]+Sx[1])/2+ny*bend*2];
- for(let i=0;i<n;i++){const y0=sh*i/n,y1=Math.min(sh,sh*(i+1)/n+2),ym=(y0+y1)/2,t=(ay-ym)/(ay-by),c=cl(t,0,1),dx=2*(1-c)*(C[0]-H[0])+2*c*(Sx[0]-C[0]),dy=2*(1-c)*(C[1]-H[1])+2*c*(Sx[1]-C[1]),px=(1-c)**2*H[0]+2*(1-c)*c*C[0]+c*c*Sx[0]+dx*(t-c),py=(1-c)**2*H[1]+2*(1-c)*c*C[1]+c*c*Sx[1]+dy*(t-c),r=Math.atan2(dy,dx);
-  x.save();x.translate(px,py);x.rotate(r);x.scale(k,k*fat);x.rotate(-sa);x.drawImage(src,sx,sy+y0,sw,y1-y0,-(ax+(bx-ax)*t),y0-ym,sw,y1-y0);x.restore()}}
+/* Skóra na kościach: kończyna to siatka rozpięta wzdłuż osi kości. W stawie oś biegnie po łuku, więc zdjęcie zgina się płynnie, bez sklejek. */
+function axis(P0,P1,P2,tau){const l1=Math.hypot(P1[0]-P0[0],P1[1]-P0[1]),l2=Math.hypot(P2[0]-P1[0],P2[1]-P1[1]),d1=[(P1[0]-P0[0])/l1,(P1[1]-P0[1])/l1],d2=[(P2[0]-P1[0])/l2,(P2[1]-P1[1])/l2],th=Math.atan2(d1[0]*d2[1]-d1[1]*d2[0],d1[0]*d2[0]+d1[1]*d2[1]),g=Math.sign(th)||1,at=Math.abs(th),R=at<.002?1e9:tau/Math.tan(at/2);
+ return{l1,l2,tau,g,R,at,f(t){if(t<=l1-tau||at<.002&&t<=l1)return[P0[0]+d1[0]*t,P0[1]+d1[1]*t,-d1[1],d1[0]];if(t>=l1+tau||at<.002)return[P1[0]+d2[0]*(t-l1),P1[1]+d2[1]*(t-l1),-d2[1],d2[0]];
+  const q=(t-l1+tau)/(2*tau)*at,c=Math.cos(q),s=Math.sin(q),a=R*s,b=g*R*(1-c);return[P1[0]-d1[0]*tau+d1[0]*a-d1[1]*b,P1[1]-d1[1]*tau+d1[1]*a+d1[0]*b,-(d1[1]*c+d1[0]*s*g),d1[0]*c-d1[1]*s*g]}}}
+const NT=30,NO=7,RC={};
+function limb(n,key,P,fat,o){const q=PT[n][key],id=n+key;let m=RC[id];
+ if(!m){const X=axis([q[4],q[5]],[q[6],q[7]],[q[8],q[9]],o.tau),v=[];for(let i=0;i<=NT;i++){const t=-o.e0+(X.l1+X.l2+o.e0+o.e1)*i/NT,z=Math.abs(t-X.l1)<X.tau;for(let k=0;k<=NO;k++){let w=(k/NO*2-1)*o.hw;if(z&&w*X.g>0)w=X.g*Math.min(Math.abs(w),X.R*.97);const p=X.f(t);v.push([t,w,q[0]+p[0]+p[2]*w,q[1]+p[1]+p[3]*w])}}m=RC[id]={X,v}}
+ const X=m.X,k=(Math.hypot(P[1][0]-P[0][0],P[1][1]-P[0][1])+Math.hypot(P[2][0]-P[1][0],P[2][1]-P[1][1]))/(X.l1+X.l2),Y=axis(P[0],P[1],P[2],X.tau*k);
+ return m.v.map(([t,w,u,v])=>{const T=t<X.l1-X.tau?t*(Y.l1-Y.tau)/(X.l1-X.tau):t>X.l1+X.tau?Y.l1+Y.tau+(t-X.l1-X.tau)*(Y.l2-Y.tau)/(X.l2-X.tau):Y.l1+(t-X.l1)*k,p=Y.f(T);return[p[0]+p[2]*w*k*fat,p[1]+p[3]*w*k*fat,u,v]})}
+function trunk(n,H,Sx,bend,fat){const q=PT[n].torso,L=Math.hypot(q[6]-q[4],q[7]-q[5]),k=Math.hypot(Sx[0]-H[0],Sx[1]-H[1])/L,d=[(q[6]-q[4])/L,(q[7]-q[5])/L],a=Math.atan2(Sx[1]-H[1],Sx[0]-H[0]),C=[(H[0]+Sx[0])/2-Math.sin(a)*bend*2,(H[1]+Sx[1])/2+Math.cos(a)*bend*2],v=[];
+ for(let i=0;i<=NT;i++){const t=-.32+1.62*i/NT,c=cl(t,0,1),dx=2*(1-c)*(C[0]-H[0])+2*c*(Sx[0]-C[0]),dy=2*(1-c)*(C[1]-H[1])+2*c*(Sx[1]-C[1]),px=(1-c)**2*H[0]+2*(1-c)*c*C[0]+c*c*Sx[0]+dx*(t-c),py=(1-c)**2*H[1]+2*(1-c)*c*C[1]+c*c*Sx[1]+dy*(t-c),g=Math.hypot(dx,dy);for(let j=0;j<=NO;j++){const w=(j/NO*2-1)*130;v.push([px-dy/g*w*k*fat,py+dx/g*w*k*fat,q[0]+q[4]+d[0]*L*t-d[1]*w,q[1]+q[5]+d[1]*L*t+d[0]*w])}}return v}
+const IX=[];for(let i=0;i<NT;i++)for(let k=0;k<NO;k++){const a=i*(NO+1)+k,b=a+NO+1;IX.push(a,a+1,b,a+1,b+1,b)}
+// rysowanie siatki: WebGL2, a bez niego zwykłe trójkąty na canvasie
+let GLS;
+function gls(){if(GLS!==undefined)return GLS;try{const c=document.createElement('canvas'),g=c.getContext('webgl2',{premultipliedAlpha:true,antialias:true});if(!g)return GLS=null;const S=(t,s)=>{const h=g.createShader(t);g.shaderSource(h,s);g.compileShader(h);return h},p=g.createProgram();
+ g.attachShader(p,S(g.VERTEX_SHADER,'#version 300 es\nin vec4 v;uniform vec2 r,z;out vec2 u;void main(){u=v.zw/z;gl_Position=vec4(v.x/r.x*2.-1.,1.-v.y/r.y*2.,0.,1.);}'));g.attachShader(p,S(g.FRAGMENT_SHADER,'#version 300 es\nprecision mediump float;in vec2 u;uniform sampler2D t;uniform float d;uniform vec4 q;out vec4 o;void main(){vec4 c=texture(t,u);if(u.x<q.x||u.y<q.y||u.x>q.z||u.y>q.w)c=vec4(0.);o=vec4(mix(c.rgb,vec3(.07,.09,.13)*c.a,d),c.a);}'));g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))return GLS=null;g.useProgram(p);
+ g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());const l=g.getAttribLocation(p,'v');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,4,g.FLOAT,false,0,0);g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint16Array(IX),g.STATIC_DRAW);g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE_MINUS_SRC_ALPHA);
+ c.addEventListener('webglcontextlost',()=>{GLS=null});return GLS={c,g,tx:{},U:k=>g.getUniformLocation(p,k)}}catch(e){return GLS=null}}
+let MT=[1,0,0];
+function mesh(n,v,dk,key){const G=gls(),i=IM[n],Q=PT[n][key];if(G){const g=G.g,c=G.c;if(c.width!==cv.width||c.height!==cv.height){c.width=cv.width;c.height=cv.height}
+  if(!G.tx[n]){const t=G.tx[n]=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,i);g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)}
+  const a=new Float32Array(v.length*4),[s,ox,oy]=MT;v.forEach((p,k)=>{a[k*4]=p[0]*s+ox;a[k*4+1]=p[1]*s+oy;a[k*4+2]=p[2];a[k*4+3]=p[3]});g.viewport(0,0,c.width,c.height);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);g.bindTexture(g.TEXTURE_2D,G.tx[n]);g.bufferData(g.ARRAY_BUFFER,a,g.DYNAMIC_DRAW);g.uniform2f(G.U('r'),c.width,c.height);g.uniform2f(G.U('z'),i.width,i.height);g.uniform1f(G.U('d'),dk?.48:0);g.uniform4f(G.U('q'),(Q[0]+.5)/i.width,(Q[1]+.5)/i.height,(Q[0]+Q[2]-.5)/i.width,(Q[1]+Q[3]-.5)/i.height);g.drawElements(g.TRIANGLES,IX.length,g.UNSIGNED_SHORT,0);
+  x.save();x.setTransform(1,0,0,1,0,0);x.drawImage(c,0,0);x.restore();return}
+ const src=dk?dark(n):i;for(let k=0;k<IX.length;k+=3){const[A,B,C]=[v[IX[k]],v[IX[k+1]],v[IX[k+2]]],D=(B[2]-A[2])*(C[3]-A[3])-(C[2]-A[2])*(B[3]-A[3]);if(Math.abs(D)<.5)continue;const mx=(A[0]+B[0]+C[0])/3,my=(A[1]+B[1]+C[1])/3,ex=p=>[p[0]+(p[0]-mx)*.06,p[1]+(p[1]-my)*.06],a=((B[0]-A[0])*(C[3]-A[3])-(C[0]-A[0])*(B[3]-A[3]))/D,c=((C[0]-A[0])*(B[2]-A[2])-(B[0]-A[0])*(C[2]-A[2]))/D,b=((B[1]-A[1])*(C[3]-A[3])-(C[1]-A[1])*(B[3]-A[3]))/D,d=((C[1]-A[1])*(B[2]-A[2])-(B[1]-A[1])*(C[2]-A[2]))/D;x.save();x.beginPath();[A,B,C].forEach((p,i)=>i?x.lineTo(...ex(p)):x.moveTo(...ex(p)));x.clip();x.transform(a,b,c,d,A[0]-a*A[2]-c*A[3],A[1]-b*A[2]-d*A[3]);x.drawImage(src,Q[0],Q[1],Q[2],Q[3],Q[0],Q[1],Q[2],Q[3]);x.restore()}}
 const SK={man:['#d29a7b','#a86a4c'],woman:['#e3ad90','#b97c5e']};
 function fist(n,h,e,S,dk){const r=Math.atan2(h[1]-e[1],h[0]-e[0]),[a,b]=SK[n];x.save();x.translate(h[0],h[1]);x.rotate(r);x.scale(S,S);x.fillStyle=dk?'#6d5148':a;x.beginPath();x.moveTo(-9,-3.6);x.quadraticCurveTo(-3,-5.6,2.5,-4.8);x.quadraticCurveTo(6.6,-3.6,6.4,.4);x.quadraticCurveTo(6,4.6,1,5);x.quadraticCurveTo(-3,5,-4,3.2);x.lineTo(-9,3.4);x.closePath();x.fill();
  if(!dk){x.strokeStyle=b;x.lineWidth=.7;x.lineCap='round';for(const v of[-2.2,.3,2.7]){x.beginPath();x.moveTo(6,v);x.lineTo(2.2,v+.3);x.stroke()}x.lineWidth=1.1;x.beginPath();x.moveTo(-3.6,3.1);x.quadraticCurveTo(-.5,1.4,2,2.6);x.stroke()}x.restore()}
@@ -274,11 +297,11 @@ function draw(drv,u,dist,gap,w,Z){const W=cv.clientWidth,H=cv.clientHeight,r=Mat
  let g=x.createLinearGradient(0,176,0,212);g.addColorStop(0,'rgba(25,12,6,.5)');g.addColorStop(1,'rgba(25,12,6,0)');x.fillStyle=g;x.fillRect(0,176,LW,36);
  x.fillStyle='#efe3d0';x.fillRect(0,172,LW,5);x.fillStyle='#b9a98f';x.fillRect(0,176,LW,1.2);
  x.fillStyle='#f1e7d8';x.fillRect(0,130,LW,6);x.fillStyle='#b3a48d';x.fillRect(0,135,LW,2);for(let a=(ox%176)-176;a<LW;a+=176){x.fillStyle='#f1e7d8';x.fillRect(a,top,6,132-top);x.fillStyle='#b3a48d';x.fillRect(a+5,top,1.8,132-top)}
- x.save();x.translate(ox-14,0);
+ x.save();x.translate(ox-14,0);MT=[s,(ox-14)*s,-top*s];
  x.fillStyle='rgba(20,10,5,.38)';x.beginPath();x.ellipse(190,203,170,5,0,0,7);x.fill();
  const p=pose(drv,u,S),toe=p.ball;
- const leg=(im,d)=>{const h=[p.hip[0]+d,p.hip[1]-d*.4],k=[p.knee[0]+d,p.knee[1]-d*.4],a=[p.ank[0]+d,p.ank[1]-d*.4];part(im,PT[n].foot,a,[toe[0]+d,toe[1]-d*.4]);part(im,PT[n].shin,k,a,Math.sqrt(fat));part(im,PT[n].thigh,h,k,fat)};
- const arms=(im,d)=>{const q=[p.s[0]+d,p.s[1]+2],e=[p.elbow[0]+d,p.elbow[1]],h=[p.hand[0]+d*.3,p.hand[1]];part(im,PT[n].uarm,q,e,Math.sqrt(fat));part(im,PT[n].farm,e,h,Math.sqrt(fat));fist(n,h,e,S,d)};
+ const leg=(im,d)=>{const o=p=>[p[0]+d,p[1]-d*.4];part(im,PT[n].foot,o(p.ank),o(toe));mesh(n,limb(n,'leg',[o(p.hip),o(p.knee),o(p.ank)],Math.sqrt(fat),{tau:62,e0:62,e1:12,hw:78}),d,'leg')};
+ const arms=(im,d)=>{const q=[p.s[0]+d,p.s[1]+2],e=[p.elbow[0]+d,p.elbow[1]],h=[p.hand[0]+d*.3,p.hand[1]];mesh(n,limb(n,'arm',[q,e,h],Math.sqrt(fat),{tau:34,e0:52,e1:14,hw:58}),d,'arm');const r=Math.atan2(h[1]-e[1],h[0]-e[0]);if(PT[n].hand)part(im,PT[n].hand,add(h,13.6*S,r+Math.PI),h);else fist(n,h,e,S,d)};
  // rama
  line('#1b2226',6,[338,170],[352,203]);line('#1b2226',6,[338,170],[326,203]);
  line('#14191c',9,[62,176],[48,204]);line('#14191c',7,[40,204],[120,204]);
@@ -297,9 +320,9 @@ function draw(drv,u,dist,gap,w,Z){const W=cv.clientWidth,H=cv.clientHeight,r=Mat
  disc('#0f1315',p.hip[0]-9,165,3.4);disc('#0f1315',p.hip[0]+9,165,3.4);x.fillStyle='#14191c';x.beginPath();x.roundRect(p.hip[0]-17,157,35,6,3);x.fill();
  if(ok)arms(dark(n),4);
  line('#dfe6e8',1.3,[88,HY],[p.hand[0]-3,p.hand[1]]);line('#14191c',5,[84,HY-3],[92,HY+4]);
- if(ok){const im=IM[n],up=p.a-Math.PI/2,nk=add(add(p.s,3*S,up),(1-p.T)*1.5*S,Math.PI),hd=add(nk,34*S,-Math.PI/2+p.a*.34+.05);part(im,PT[n].head,nk,hd);if(PT[n].tail){const now=performance.now(),dt=Math.min(.05,(now-ht)/1000||.016),vx=hp==null?0:(nk[0]-hp)/dt,ac=cl((vx-hv)/dt,-900,900);ht=now;hp=nk[0];hv+=(vx-hv)*Math.min(1,dt*14);tv+=(-95*tl-9*tv+ac*.085)*dt;tl=cl(tl+tv*dt,-.75,.75);const q=PT[n].head,t=PT[n].tail,k=34*S/Math.hypot(q[6]-q[4],q[7]-q[5]),r=Math.atan2(hd[1]-nk[1],hd[0]-nk[0])-Math.atan2(q[7]-q[5],q[6]-q[4]),ox=TO[0]*k,oy=TO[1]*k,o=[nk[0]+ox*Math.cos(r)-oy*Math.sin(r),nk[1]+ox*Math.sin(r)+oy*Math.cos(r)],tl0=Math.hypot(t[6]-t[4],t[7]-t[5])*k;part(im,t,o,add(o,tl0,Math.atan2(t[7]-t[5],t[6]-t[4])+tl+r*.25))}spine(im,PT[n].torso,p.hip,p.s,p.bend,fat);leg(im,0);
+ if(ok){const im=IM[n],up=p.a-Math.PI/2,nk=add(add(p.s,3*S,up),(1-p.T)*1.5*S,Math.PI),hd=add(nk,34*S,-Math.PI/2+p.a*.34+.05);part(im,PT[n].head,nk,hd);if(PT[n].tail){const now=performance.now(),dt=Math.min(.05,(now-ht)/1000||.016),vx=hp==null?0:(nk[0]-hp)/dt,ac=cl((vx-hv)/dt,-900,900);ht=now;hp=nk[0];hv+=(vx-hv)*Math.min(1,dt*14);tv+=(-95*tl-9*tv+ac*.085)*dt;tl=cl(tl+tv*dt,-.75,.75);const q=PT[n].head,t=PT[n].tail,k=34*S/Math.hypot(q[6]-q[4],q[7]-q[5]),r=Math.atan2(hd[1]-nk[1],hd[0]-nk[0])-Math.atan2(q[7]-q[5],q[6]-q[4]),ox=TO[0]*k,oy=TO[1]*k,o=[nk[0]+ox*Math.cos(r)-oy*Math.sin(r),nk[1]+ox*Math.sin(r)+oy*Math.cos(r)],tl0=Math.hypot(t[6]-t[4],t[7]-t[5])*k;part(im,t,o,add(o,tl0,Math.atan2(t[7]-t[5],t[6]-t[4])+tl+r*.25))}mesh(n,trunk(n,p.hip,p.s,p.bend,fat),0,'torso');leg(im,0);
   line('#c93a23',3.2,[p.ank[0]-15*S,p.ank[1]-13*S],[p.ank[0]-6*S,p.ank[1]+1]);
-  disc('#14191c',p.hand[0],p.hand[1],3.4);arms(im,0);disc('#14191c',p.hand[0]+.5,p.hand[1]+.2,2);disc('#4a555b',p.hand[0]+.2,p.hand[1]-.2,.9)}
+  disc('#14191c',p.hand[0],p.hand[1],3.4);arms(im,0);if(!PT[n].hand)disc('#14191c',p.hand[0]+.5,p.hand[1]+.2,2)}
  x.restore();return p}
 const recDF=m=>Math.round(cl(112+(m.cp-130)*.2,105,135)),recD=m=>cl(Math.round((recDF(m)-90)/12.8+1),1,10);
 let ai=0;const AT=['Paski','Wykres','Drag factor','Opór'];
@@ -319,13 +342,22 @@ function adv(){$('at').innerHTML=AT.map((t,i)=>`<button data-i="${i}" aria-press
  if($('ag'))$('ag').onclick=()=>{$('ad').close();if(R){tip('Zakończ trening przyciskiem Menu, żeby zobaczyć drag factor.');return}go('drag');scrollTo(0,0)};if($('as'))$('as').onclick=()=>{damp(recD(mod(A())));adv()}}
 $('av').onclick=()=>{if(on){on=false;btn()}adv();$('ad').showModal()};$('ax').onclick=()=>$('ad').close();$('at').onclick=e=>{const b=e.target.closest('button');if(b){ai=+b.dataset.i;adv()}};$('an').onclick=()=>{if(ai<3){ai++;adv();$('ad').scrollTop=0}else{ai=0;$('ad').close()}};
 // plan: z czasu i dystansu wynika tempo, waty i potrzebna moc pchnięcia
-const need=()=>{const a=A(),t=G.pt*60,w=2.8*(G.pd/t)**3,pw=w*60/G.spm/(mod(a).jm*(1-.01*Math.abs(G.dmp-6)))*100;return{t,w,pw,best:pred(a,'t',t),pace:500*t/G.pd}};
+const need=()=>{const a=A(),t=G.pt*60,w=2.8*(G.pd/t)**3,ws=2.8*(G.pd/Math.max(t-2.5,t*.9))**3,pw=ws*60/G.spm/(mod(a).jm*(1-.01*Math.abs(G.dmp-6)))*100;return{t,w,pw,best:pred(a,'t',t),pace:500*t/G.pd}};
 function plan(){for(const k of['pt','pd'])if(document.activeElement!==$(k))$(k).value=G[k];const n=need(),q=G.pd/n.best,bad=n.pace<65||n.pace>400;
  $('pi').textContent=bad?'Sprawdź czas i dystans, takie tempo jest nierealne.':'Tempo '+f1(n.pace)+'/500 m, średnio '+Math.round(n.w)+' W. '+(q<=.965?'Realne, z zapasem.':q<=1.003?'Na granicy Twoich sił.':'Za ambitne. W tym czasie możliwe jest ok. '+Math.floor(n.best/10)*10+' m.');$('gt').disabled=$('gd').disabled=bad}
 window.__pl=plan;
 for(const [k,lo,hi] of[['pt',1,180],['pd',100,42200]]){const e=$(k);e.oninput=()=>{const v=+e.value;if(e.value===''||!(v>=lo&&v<=hi))return;G[k]=k==='pd'?Math.round(v):v;plan()};e.onchange=()=>{e.value=G[k];save()}}
-const sail=k=>{const n=need();G.boat=cl(n.pace,80,240);G.pw=Math.ceil(cl(n.pw,20,100));G.disp=2;ctl();ready(k==='t'?wk('t',G.pt*60):wk('d',G.pd));tip(n.pw>100?'Plan wymaga szybszego rytmu: zwiększ tempo wiosłowania.':'Moc ustawiona pod plan. Łódź prowadząca płynie dokładnie w tym tempie.');scrollTo(0,0)};
+const sail=k=>{const n=need();G.boat=cl(n.pace,80,240);G.pw=Math.ceil(cl(n.pw,20,100));G.disp=2;ctl();ready(k==='t'?wk('t',G.pt*60):wk('d',G.pd));R.lim=G.pt*60;R.pd=G.pd;save();tip(n.pw>100?'Plan wymaga szybszego rytmu: zwiększ tempo wiosłowania.':'Moc ustawiona pod plan. Łódź prowadząca płynie dokładnie w tym tempie.');scrollTo(0,0)};
 $('gt').onclick=()=>sail('t');$('gd').onclick=()=>sail('d');
+// okno wyniku po zatrzymaniu
+let lastW=null;
+function result(r,how,note){const E=r.w,av=r.D/r.T,plan=r.pd>0,ok=plan&&r.D>=r.pd-.5&&r.T<=r.lim+.5,df=Math.round(Math.abs(r.pd-r.D));lastW={w:E,lim:r.lim,pd:r.pd};
+ $('rh').textContent=how==='lim'||(!how&&E.k==='t'&&E.reps<2)?'Czas minął':how?'Trening zatrzymany':'Meta!';
+ $('rb').textContent=E.k==='d'&&E.reps<2&&!how?f1(r.T):Math.floor(r.D+.05)+' m';
+ $('rp').textContent=!plan?'':ok?(E.k==='d'?'Plan wykonany, '+f1(Math.max(0,r.lim-r.T))+' przed czasem.':'Plan wykonany, '+df+' m ponad plan.'):r.T<r.lim-.5?'Plan niedokończony. Do dystansu brakuje '+df+' m.':'Do planu zabrakło '+df+' m.';$('rp').hidden=!plan;
+ $('rt').innerHTML=[['Czas',f1(r.T)],['Dystans',Math.floor(r.D+.05)+' m'],['Średnie tempo /500 m',f1(500/av)],['Średnia moc',Math.round(r.j/r.T)+' W'],['Średni rytm',Math.round(r.n/r.T*60)+'/min'],['Tętno na koniec',Math.round(r.hr)]].map(q=>`<div><small>${q[0]}</small><span class="n">${q[1]}</span></div>`).join('');
+ $('rn').textContent=note;if(!$('rs').open)$('rs').showModal()}
+$('rc').onclick=()=>$('rs').close();$('ra').onclick=()=>{$('rs').close();ready(lastW.w);R.lim=lastW.lim;R.pd=lastW.pd;save();scrollTo(0,0)};
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function loop(n){const dt=Math.min(.05,(n-last)/1000||0);last=n;const run=on&&R;if(run)step(dt);
  const row=on&&R&&!(R.rt>0),demoOn=!R,cy=row?60/G.spm:demoOn?(scr==='drag'?3:7):0,td=row?Math.min(cy*.42,(.74+G.dmp*.035)*(1.12-G.pw*.003)):cy/3;
